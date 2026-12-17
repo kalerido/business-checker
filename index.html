@@ -60,6 +60,7 @@ body.locked>header,body.locked>main{display:none}
 <label class="w">Business name<input id="name" autocomplete="off" placeholder="e.g. Rosa's Bakery"></label>
 <label>City and state<input id="city" autocomplete="off" placeholder="e.g. Columbus, OH"></label>
 <label>Phone<input id="phone" type="tel" autocomplete="off" placeholder="(555) 123-4567"></label>
+<label class="w">Full address<input id="addr" autocomplete="off" placeholder="e.g. 123 Main St, Lansing, MI 48933"></label>
 <label class="w">Email or website<input id="email" autocomplete="off" placeholder="info@rosasbakery.com"></label>
 <button class="go" type="submit">Check this business</button>
 </form>
@@ -143,10 +144,10 @@ async function rdap(r,dom){
 
 $('f').onsubmit=async e=>{
   e.preventDefault();
-  const name=$('name').value.trim(),city=$('city').value.trim(),phone=$('phone').value.trim(),em=$('email').value.trim();
-  if(!name&&!phone&&!em){$('out').innerHTML='<p class="err">Enter a business name, phone or email.</p>';return}
-  const q=[name,city].filter(Boolean).join(' ')||phone||em;
-  const who=name||phone||em;
+  const name=$('name').value.trim(),addr=$('addr').value.trim(),city=$('city').value.trim()||addr,phone=$('phone').value.trim(),em=$('email').value.trim();
+  if(!name&&!phone&&!em&&!addr){$('out').innerHTML='<p class="err">Enter a business name, address, phone or email.</p>';return}
+  const q=[name,addr||city].filter(Boolean).join(' ')||phone||em;
+  const who=name||phone||addr||em;
   let dom=domainOf(em);if(freeMail.test(dom))dom='';
   const L=(n,tag,url,o={})=>({name:n,tag,url,st:'',...o});
   rows=[
@@ -161,7 +162,7 @@ $('f').onsubmit=async e=>{
     L('Yellow Pages','Check link',`https://www.yellowpages.com/search?search_terms=${enc(name||phone)}&geo_location_terms=${enc(city)}`),
     L('Nextdoor','Check link',g(`site:nextdoor.com "${who}" ${city}`)),
     L('Angi','Check link',g(`site:angi.com "${who}" ${city}`)),
-    L('Business owner (state registry)','Check link · free',g(`${city.split(',').pop().trim()} secretary of state business entity search`),{msg:name?`Search the registry for "${name}" to see owners and officers.`:''}),
+    L('Business owner (Michigan registry)','Check link · free','https://mibusinessregistry.lara.state.mi.us/search/business',{msg:name?`Search for "${name}" to see owners, officers and the registered agent.`:'Search by business name to see owners and officers.'}),
     L('Phone number','Check link',phone?g(`"${phone}"`):'',{msg:phone?'See what else uses this number.':'No phone entered.'}),
   ];
   if(dom){
