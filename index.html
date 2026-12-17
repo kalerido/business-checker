@@ -112,12 +112,13 @@ async function google(r,q){
   if(used>=LIMIT){r.auto=false;r.st='';r.msg=`Daily limit of ${LIMIT} Google checks reached, to stay free. Tap Check instead.`;return}
   store.set('gday',day);store.set('gused',used+1);
   try{
-    const res=await fetch('https://places.googleapis.com/v1/places:searchText',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':key,'X-Goog-FieldMask':'places.displayName,places.formattedAddress,places.nationalPhoneNumber,places.websiteUri,places.regularOpeningHours.weekdayDescriptions,places.rating,places.userRatingCount,places.googleMapsUri,places.businessStatus'},body:JSON.stringify({textQuery:q,pageSize:3})});
+    const res=await fetch('https://places.googleapis.com/v1/places:searchText',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':key,'X-Goog-FieldMask':'places.displayName,places.formattedAddress,places.nationalPhoneNumber,places.websiteUri,places.regularOpeningHours.weekdayDescriptions,places.rating,places.userRatingCount,places.googleMapsUri,places.businessStatus,places.types'},body:JSON.stringify({textQuery:q,pageSize:3})});
     const d=await res.json();
     if(!res.ok)throw new Error(d.error?.message||res.status);
-    (d.places||[]).forEach(x=>addCand(x.displayName?.text,x.formattedAddress,'Google'));
-    const p=d.places?.[0];
-    if(!p){r.st='no';r.msg='No Google Maps listing found.';return}
+    const biz=(d.places||[]).filter(x=>!(x.types||[]).every(t=>/^(street_address|premise|subpremise|route|street_number|postal_code|locality|political|geocode|plus_code|establishment|point_of_interest)$/.test(t))||x.businessStatus);
+    biz.forEach(x=>addCand(x.displayName?.text,x.formattedAddress,'Google'));
+    const p=biz[0];
+    if(!p){r.st='no';r.msg=d.places?.length?'Google found the address, but no business listed there.':'No Google Maps listing found.';return}
     r.st='ok';r.url=p.googleMapsUri||r.url;
     r.info={'Name':p.displayName?.text,'Address':p.formattedAddress,'Phone':p.nationalPhoneNumber||'Missing','Website':p.websiteUri||'Missing','Rating':p.rating?`${p.rating} ★ (${p.userRatingCount} reviews)`:'No reviews','Hours':p.regularOpeningHours?.weekdayDescriptions?.join('; ')||'Missing','Status':p.businessStatus&&p.businessStatus!=='OPERATIONAL'?p.businessStatus.replace(/_/g,' ').toLowerCase():''};
   }catch(e){r.st='';r.auto=false;r.err=1;r.msg='Google lookup failed: '+e.message}
