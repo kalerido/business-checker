@@ -46,6 +46,7 @@ details{margin-top:24px;border-top:2px solid var(--ink);padding-top:12px}
 summary{font-weight:800;cursor:pointer;min-height:44px;display:flex;align-items:center}
 details label{margin:8px 0}
 .err{color:#e0245e}
+.cands{background:var(--pk);margin:16px -16px 0;padding:12px 16px}.cands h2{margin:0 0 4px;font-size:22px}.cands li{display:flex;gap:12px;align-items:center;justify-content:space-between;border-color:light-dark(#f3b6c6,#6a3442)}.cands li>div{flex:1}
 @media(max-width:480px){form{grid-template-columns:minmax(0,1fr)}}
 #lock{position:fixed;inset:0;z-index:9;background:var(--em);color:#04140d;display:grid;align-content:center;justify-items:center;gap:14px;padding:24px;margin:0;grid-template-columns:minmax(0,320px);justify-content:center}
 #lock[hidden]{display:none}#lock h1{text-align:center}#lock label,#lock button{width:100%}
@@ -88,19 +89,21 @@ $('gkey').value=store.get('gkey')||'';
 $('savekey').onclick=()=>{store.set('gkey',$('gkey').value.trim());$('keymsg').textContent='Saved.'};
 if(!store.get('gkey'))$('set').open=true;
 
-let rows=[];
+let rows=[],cands=[];
+const addCand=(n,a,src)=>{if(!n)return;const c=cands.find(x=>x.n.toLowerCase()===n.toLowerCase());if(c){if(!c.src.includes(src))c.src.push(src)}else cands.push({n,a,src:[src]})};
 function domainOf(s){s=(s||'').trim().toLowerCase();if(!s)return'';if(s.includes('@'))s=s.split('@')[1];return s.replace(/^https?:\/\//,'').replace(/^www\./,'').split('/')[0]}
 const freeMail=/^(gmail|yahoo|hotmail|outlook|aol|icloud|live|msn|comcast|proton|protonmail)\./;
 
 function draw(){
   const done=rows.filter(r=>r.st==='ok'||r.st==='no'),ok=rows.filter(r=>r.st==='ok');
-  $('out').innerHTML=`<div class="bar"><h2>Results</h2><span id="score">${ok.length} of ${rows.length} found${done.length<rows.length?` · ${rows.length-done.length} to check`:''}</span></div><ul>`+
+  const cb=cands.length?`<div class="cands"><h2>${cands.length>1?'Possible business names':'Business found'}</h2><ul>${cands.map((c,i)=>`<li><div><div class="nm">${esc(c.n)} <span class="tag">${esc(c.src.join(', '))}</span></div>${c.a?`<div class="note">${esc(c.a)}</div>`:''}</div><button type="button" data-c="${i}">Use this name</button></li>`).join('')}</ul></div>`:'';
+  $('out').innerHTML=cb+`<div class="bar"><h2>Results</h2><span id="score">${ok.length} of ${rows.length} found${done.length<rows.length?` · ${rows.length-done.length} to check`:''}</span></div><ul>`+
   rows.map((r,i)=>`<li class="${r.st}"><span class="ic" aria-label="${r.st==='ok'?'Found':r.st==='no'?'Not found':'Not checked'}">${r.st==='ok'?'✓':r.st==='no'?'✗':'?'}</span>
   <div class="nm">${esc(r.name)} <span class="tag${r.paid?' paid':''}">${esc(r.tag)}</span></div>
   <div class="det">${r.msg?`<span class="${r.err?'err':'note'}">${esc(r.msg)}</span>`:''}${r.info?'<dl>'+Object.entries(r.info).filter(([,v])=>v).map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')+'</dl>':''}</div>
   <div class="act">${r.url?`<a href="${esc(r.url)}" target="_blank" rel="noopener">${r.auto?'Open':'Check'}</a>`:''}${r.auto?'':`<button type="button" data-i="${i}" data-s="ok">Found</button><button type="button" data-i="${i}" data-s="no">Not found</button>`}</div></li>`).join('')+'</ul>';
 }
-$('out').onclick=e=>{const b=e.target.closest('button[data-i]');if(!b)return;const r=rows[b.dataset.i];r.st=r.st===b.dataset.s?'':b.dataset.s;draw()};
+$('out').onclick=e=>{const u=e.target.closest('button[data-c]');if(u){$('name').value=cands[u.dataset.c].n;$('f').requestSubmit();scrollTo(0,0);return}const b=e.target.closest('button[data-i]');if(!b)return;const r=rows[b.dataset.i];r.st=r.st===b.dataset.s?'':b.dataset.s;draw()};
 
 async function google(r,q){
   const key=store.get('gkey');
@@ -109,9 +112,10 @@ async function google(r,q){
   if(used>=LIMIT){r.auto=false;r.st='';r.msg=`Daily limit of ${LIMIT} Google checks reached, to stay free. Tap Check instead.`;return}
   store.set('gday',day);store.set('gused',used+1);
   try{
-    const res=await fetch('https://places.googleapis.com/v1/places:searchText',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':key,'X-Goog-FieldMask':'places.displayName,places.formattedAddress,places.nationalPhoneNumber,places.websiteUri,places.regularOpeningHours.weekdayDescriptions,places.rating,places.userRatingCount,places.googleMapsUri,places.businessStatus'},body:JSON.stringify({textQuery:q,pageSize:1})});
+    const res=await fetch('https://places.googleapis.com/v1/places:searchText',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':key,'X-Goog-FieldMask':'places.displayName,places.formattedAddress,places.nationalPhoneNumber,places.websiteUri,places.regularOpeningHours.weekdayDescriptions,places.rating,places.userRatingCount,places.googleMapsUri,places.businessStatus'},body:JSON.stringify({textQuery:q,pageSize:3})});
     const d=await res.json();
     if(!res.ok)throw new Error(d.error?.message||res.status);
+    (d.places||[]).forEach(x=>addCand(x.displayName?.text,x.formattedAddress,'Google'));
     const p=d.places?.[0];
     if(!p){r.st='no';r.msg='No Google Maps listing found.';return}
     r.st='ok';r.url=p.googleMapsUri||r.url;
@@ -121,8 +125,9 @@ async function google(r,q){
 
 async function osm(r,q){
   try{
-    const res=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&extratags=1&addressdetails=0&limit=1&q='+enc(q));
+    const res=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&extratags=1&addressdetails=0&limit=3&q='+enc(q));
     const d=await res.json(),p=d[0];
+    d.forEach(x=>addCand(x.name,x.display_name,'OpenStreetMap'));
     if(!p){r.st='no';r.msg='Not on OpenStreetMap.';return}
     const t=p.extratags||{};
     r.st='ok';r.url=`https://www.openstreetmap.org/${p.osm_type}/${p.osm_id}`;
@@ -169,6 +174,7 @@ $('f').onsubmit=async e=>{
     rows.push(L('Website owner record','Automatic · free',`https://lookup.icann.org/en/lookup?name=${enc(dom)}`,{auto:1,st:'wait',run:r=>rdap(r,dom)}));
     rows.push(L('Business emails','Check link · 50 free/mo',`https://hunter.io/search/${enc(dom)}`,{msg:`Find public emails at ${dom}.`}));
   }else rows.push(L('Business emails','Check link',g(`"${name||phone}" ${city} email`),{msg:em?'Free email address, so no website to check.':'Enter an email or website to check its domain.'}));
+  cands=[];
   draw();
   await Promise.all(rows.filter(r=>r.run).map(r=>r.run(r).then(draw)));
 };
