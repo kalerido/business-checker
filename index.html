@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Business visibility checker</title>
+<meta name="claude:search" content="A phone-friendly tool that looks up a business by name, phone or email and shows where it can be found online. Each platform, such as Google Maps, OpenStreetMap, Apple Maps, Yelp and Facebook, gets a found or not found mark with key details like address, hours, phone and rating. Similar to a local listings audit or online presence checker.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#04140d);--ink:light-dark(#0b0b0b,#eef7f2);--em:#00a86b;--pk:light-dark(#ffd6e0,#4a2430);--line:light-dark(#e3e3e3,#1d3a2d);--mute:light-dark(#5b5b5b,#9fb8ab);--card:light-dark(#fff,#082016)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+header{background:var(--em);color:#04140d;padding:20px 16px 18px}
+header div,main{max-width:760px;margin:0 auto}
+h1{font-size:clamp(30px,7vw,44px);line-height:1.05;margin:0 0 6px;font-weight:800}
+header p{margin:0;font-size:16px}
+main{padding:0 16px 48px}
+form{background:var(--pk);margin:0 -16px;padding:16px;display:grid;gap:10px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+label{display:grid;gap:4px;font-size:14px;font-weight:600}
+label.w{grid-column:1/-1}
+input{font:inherit;font-size:16px;padding:11px 12px;border:2px solid #04140d;border-radius:6px;background:var(--card);color:var(--ink);min-height:44px}
+button{font:inherit;font-weight:800;min-height:44px;border-radius:6px;border:2px solid #04140d;padding:8px 14px;cursor:pointer;background:var(--card);color:var(--ink)}
+button.go{grid-column:1/-1;background:#04140d;color:#fff;font-size:18px}
+:focus-visible{outline:3px solid var(--em);outline-offset:2px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin:18px 0 6px}
+.bar h2{margin:0;font-size:22px}
+#score{font-weight:800;font-size:18px}
+ul{list-style:none;margin:0;padding:0}
+li{border-bottom:1px solid var(--line);padding:14px 0;display:grid;grid-template-columns:40px minmax(0,1fr);gap:4px 12px}
+.ic{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:20px;background:var(--line);color:var(--mute)}
+.ok .ic{background:var(--em);color:#fff}.no .ic{background:#e0245e;color:#fff}.wait .ic{animation:p 1s infinite}
+@keyframes p{50%{opacity:.4}}@media(prefers-reduced-motion:reduce){.wait .ic{animation:none}}
+.nm{font-weight:800;font-size:17px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.tag{font-size:13px;font-weight:600;color:var(--mute)}
+.tag.paid{color:#c2185b}
+.det{grid-column:2;font-size:15px}
+.det dl{margin:4px 0 0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px}
+.det dt{color:var(--mute)}.det dd{margin:0;overflow-wrap:anywhere}
+.act{grid-column:2;display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.act a{display:inline-flex;align-items:center;min-height:40px;padding:6px 12px;border-radius:6px;background:#04140d;color:#fff;text-decoration:none;font-weight:600;font-size:15px}
+.act button{min-height:40px;font-size:14px;padding:6px 10px}
+.note{font-size:14px;color:var(--mute)}
+details{margin-top:24px;border-top:2px solid var(--ink);padding-top:12px}
+summary{font-weight:800;cursor:pointer;min-height:44px;display:flex;align-items:center}
+details label{margin:8px 0}
+.err{color:#e0245e}
+@media(max-width:480px){form{grid-template-columns:minmax(0,1fr)}}
+#lock{position:fixed;inset:0;z-index:9;background:var(--em);color:#04140d;display:grid;align-content:center;justify-items:center;gap:14px;padding:24px;margin:0;grid-template-columns:minmax(0,320px);justify-content:center}
+#lock[hidden]{display:none}#lock h1{text-align:center}#lock label,#lock button{width:100%}
+body.locked>header,body.locked>main{display:none}
+</style>
+</head>
+<body>
+<form id="lock" hidden><h1>Business visibility checker</h1><label>Passcode<input id="pin" type="password" inputmode="numeric" autocomplete="off"></label><button type="submit">Unlock</button><p id="pinmsg" class="err"></p></form>
+<header><div><h1>Business visibility checker</h1><p>Where can people find this business online?</p></div></header>
+<main>
+<form id="f">
+<label class="w">Business name<input id="name" autocomplete="off" placeholder="e.g. Rosa's Bakery"></label>
+<label>City and state<input id="city" autocomplete="off" placeholder="e.g. Columbus, OH"></label>
+<label>Phone<input id="phone" type="tel" autocomplete="off" placeholder="(555) 123-4567"></label>
+<label class="w">Email or website<input id="email" autocomplete="off" placeholder="info@rosasbakery.com"></label>
+<button class="go" type="submit">Check this business</button>
+</form>
+<div id="out"></div>
+<details id="set">
+<summary>Settings</summary>
+<label>Google API key (saved on this device only)<input id="gkey" type="password" autocomplete="off" placeholder="Paste your key"></label>
+<button type="button" id="savekey">Save key</button> <span id="keymsg" class="note"></span>
+<p class="note">Google lookups are free up to about 1,000 a month, so this app stops at 40 a day. Without a key, Google shows a check link instead.</p>
+</details>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const enc=encodeURIComponent;
+const g=q=>'https://www.google.com/search?q='+enc(q);
+const LIMIT=40,PIN='87e213e999211b6726454fa1ed80f39c6db5c01a59c21c8ec528a3f6a296428d';
+const sha=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('bvc:'+s)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+if(store.get('unlock')!==PIN){document.body.classList.add('locked');$('lock').hidden=false}
+$('lock').onsubmit=async e=>{e.preventDefault();if(await sha($('pin').value.trim())===PIN){store.set('unlock',PIN);$('lock').hidden=true;document.body.classList.remove('locked')}else{$('pinmsg').textContent='Wrong passcode.';$('pin').value=''}};
+
+$('gkey').value=store.get('gkey')||'';
+$('savekey').onclick=()=>{store.set('gkey',$('gkey').value.trim());$('keymsg').textContent='Saved.'};
+if(!store.get('gkey'))$('set').open=true;
+
+let rows=[];
+function domainOf(s){s=(s||'').trim().toLowerCase();if(!s)return'';if(s.includes('@'))s=s.split('@')[1];return s.replace(/^https?:\/\//,'').replace(/^www\./,'').split('/')[0]}
+const freeMail=/^(gmail|yahoo|hotmail|outlook|aol|icloud|live|msn|comcast|proton|protonmail)\./;
+
+function draw(){
+  const done=rows.filter(r=>r.st==='ok'||r.st==='no'),ok=rows.filter(r=>r.st==='ok');
+  $('out').innerHTML=`<div class="bar"><h2>Results</h2><span id="score">${ok.length} of ${rows.length} found${done.length<rows.length?` · ${rows.length-done.length} to check`:''}</span></div><ul>`+
+  rows.map((r,i)=>`<li class="${r.st}"><span class="ic" aria-label="${r.st==='ok'?'Found':r.st==='no'?'Not found':'Not checked'}">${r.st==='ok'?'✓':r.st==='no'?'✗':'?'}</span>
+  <div class="nm">${esc(r.name)} <span class="tag${r.paid?' paid':''}">${esc(r.tag)}</span></div>
+  <div class="det">${r.msg?`<span class="${r.err?'err':'note'}">${esc(r.msg)}</span>`:''}${r.info?'<dl>'+Object.entries(r.info).filter(([,v])=>v).map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')+'</dl>':''}</div>
+  <div class="act">${r.url?`<a href="${esc(r.url)}" target="_blank" rel="noopener">${r.auto?'Open':'Check'}</a>`:''}${r.auto?'':`<button type="button" data-i="${i}" data-s="ok">Found</button><button type="button" data-i="${i}" data-s="no">Not found</button>`}</div></li>`).join('')+'</ul>';
+}
+$('out').onclick=e=>{const b=e.target.closest('button[data-i]');if(!b)return;const r=rows[b.dataset.i];r.st=r.st===b.dataset.s?'':b.dataset.s;draw()};
+
+async function google(r,q){
+  const key=store.get('gkey');
+  if(!key){r.auto=false;r.st='';r.msg='Add your Google key in Settings for automatic results.';return}
+  const day=new Date().toLocaleDateString('en-CA'),used=store.get('gday')===day?+store.get('gused')||0:0;
+  if(used>=LIMIT){r.auto=false;r.st='';r.msg=`Daily limit of ${LIMIT} Google checks reached, to stay free. Tap Check instead.`;return}
+  store.set('gday',day);store.set('gused',used+1);
+  try{
+    const res=await fetch('https://places.googleapis.com/v1/places:searchText',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':key,'X-Goog-FieldMask':'places.displayName,places.formattedAddress,places.nationalPhoneNumber,places.websiteUri,places.regularOpeningHours.weekdayDescriptions,places.rating,places.userRatingCount,places.googleMapsUri,places.businessStatus'},body:JSON.stringify({textQuery:q,pageSize:1})});
+    const d=await res.json();
+    if(!res.ok)throw new Error(d.error?.message||res.status);
+    const p=d.places?.[0];
+    if(!p){r.st='no';r.msg='No Google Maps listing found.';return}
+    r.st='ok';r.url=p.googleMapsUri||r.url;
+    r.info={'Name':p.displayName?.text,'Address':p.formattedAddress,'Phone':p.nationalPhoneNumber||'Missing','Website':p.websiteUri||'Missing','Rating':p.rating?`${p.rating} ★ (${p.userRatingCount} reviews)`:'No reviews','Hours':p.regularOpeningHours?.weekdayDescriptions?.join('; ')||'Missing','Status':p.businessStatus&&p.businessStatus!=='OPERATIONAL'?p.businessStatus.replace(/_/g,' ').toLowerCase():''};
+  }catch(e){r.st='';r.auto=false;r.err=1;r.msg='Google lookup failed: '+e.message}
+}
+
+async function osm(r,q){
+  try{
+    const res=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&extratags=1&addressdetails=0&limit=1&q='+enc(q));
+    const d=await res.json(),p=d[0];
+    if(!p){r.st='no';r.msg='Not on OpenStreetMap.';return}
+    const t=p.extratags||{};
+    r.st='ok';r.url=`https://www.openstreetmap.org/${p.osm_type}/${p.osm_id}`;
+    r.info={'Name':p.name,'Address':p.display_name,'Phone':t.phone||t['contact:phone']||'Missing','Website':t.website||t['contact:website']||'Missing','Hours':t.opening_hours||'Missing'};
+  }catch(e){r.st='';r.auto=false;r.err=1;r.msg='OpenStreetMap lookup failed.'}
+}
+
+async function rdap(r,dom){
+  try{
+    const res=await fetch('https://rdap.org/domain/'+enc(dom));
+    if(res.status===404){r.st='no';r.msg='This web address is not registered.';return}
+    const d=await res.json();
+    const ev=k=>(d.events||[]).find(e=>e.eventAction===k)?.eventDate?.slice(0,10);
+    let reg='';for(const en of d.entities||[])if((en.roles||[]).includes('registrant')){const fn=(en.vcardArray?.[1]||[]).find(v=>v[0]==='fn');if(fn)reg=fn[3]}
+    r.st='ok';
+    r.info={'Domain':dom,'Registered':ev('registration'),'Expires':ev('expiration'),'Owner':reg&&!/redact|privacy|proxy/i.test(reg)?reg:'Hidden (privacy)'};
+  }catch(e){r.st='';r.auto=false;r.msg='Could not read the domain record automatically.'}
+}
+
+$('f').onsubmit=async e=>{
+  e.preventDefault();
+  const name=$('name').value.trim(),city=$('city').value.trim(),phone=$('phone').value.trim(),em=$('email').value.trim();
+  if(!name&&!phone&&!em){$('out').innerHTML='<p class="err">Enter a business name, phone or email.</p>';return}
+  const q=[name,city].filter(Boolean).join(' ')||phone||em;
+  const who=name||phone||em;
+  let dom=domainOf(em);if(freeMail.test(dom))dom='';
+  const L=(n,tag,url,o={})=>({name:n,tag,url,st:'',...o});
+  rows=[
+    L('Google Maps','Automatic · free',`https://www.google.com/maps/search/${enc(q)}`,{auto:1,st:'wait',run:r=>google(r,name?q:(phone||q))}),
+    L('OpenStreetMap','Automatic · free',`https://www.openstreetmap.org/search?query=${enc(q)}`,{auto:1,st:'wait',run:r=>osm(r,q)}),
+    L('Apple Maps','Check link · API $99/yr',`https://maps.apple.com/?q=${enc(q)}`,{paid:1}),
+    L('Bing Maps','Check link',`https://www.bing.com/maps?q=${enc(q)}`),
+    L('Yelp','Check link · API from $229/mo',`https://www.yelp.com/search?find_desc=${enc(name||phone)}&find_loc=${enc(city)}`,{paid:1}),
+    L('Facebook','Check link',`https://www.facebook.com/search/pages/?q=${enc(who)}`),
+    L('Instagram','Check link',g(`site:instagram.com "${who}" ${city}`)),
+    L('Better Business Bureau','Check link',`https://www.bbb.org/search?find_text=${enc(name||phone)}&find_loc=${enc(city)}`),
+    L('Yellow Pages','Check link',`https://www.yellowpages.com/search?search_terms=${enc(name||phone)}&geo_location_terms=${enc(city)}`),
+    L('Nextdoor','Check link',g(`site:nextdoor.com "${who}" ${city}`)),
+    L('Angi','Check link',g(`site:angi.com "${who}" ${city}`)),
+    L('Business owner (state registry)','Check link · free',g(`${city.split(',').pop().trim()} secretary of state business entity search`),{msg:name?`Search the registry for "${name}" to see owners and officers.`:''}),
+    L('Phone number','Check link',phone?g(`"${phone}"`):'',{msg:phone?'See what else uses this number.':'No phone entered.'}),
+  ];
+  if(dom){
+    rows.push(L('Website owner record','Automatic · free',`https://lookup.icann.org/en/lookup?name=${enc(dom)}`,{auto:1,st:'wait',run:r=>rdap(r,dom)}));
+    rows.push(L('Business emails','Check link · 50 free/mo',`https://hunter.io/search/${enc(dom)}`,{msg:`Find public emails at ${dom}.`}));
+  }else rows.push(L('Business emails','Check link',g(`"${name||phone}" ${city} email`),{msg:em?'Free email address, so no website to check.':'Enter an email or website to check its domain.'}));
+  draw();
+  await Promise.all(rows.filter(r=>r.run).map(r=>r.run(r).then(draw)));
+};
+}
+</script>
+</body>
+</html>
