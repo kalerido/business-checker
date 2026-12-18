@@ -27,7 +27,7 @@ button.go{grid-column:1/-1;background:var(--acc);border-color:var(--acc);color:#
 .bar h2{margin:0;font-size:20px}
 #score{font-weight:600;color:var(--mute)}
 ul{list-style:none;margin:0;padding:0}
-#out>ul{background:var(--card);border-radius:12px;padding:0 14px}
+
 li{border-bottom:1px solid var(--line);padding:14px 0;display:grid;grid-template-columns:36px minmax(0,1fr);gap:4px 12px}
 li:last-child{border-bottom:0}
 .ic{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:17px;background:var(--line);color:var(--mute)}
@@ -47,7 +47,8 @@ details{margin-top:24px;background:var(--card);border-radius:12px;padding:4px 16
 summary{font-weight:600;cursor:pointer;min-height:44px;display:flex;align-items:center}
 details label{margin:8px 0}
 .err{color:var(--bad)}
-.cands{background:var(--card);border-radius:12px;margin:16px 0 0;padding:12px 14px}.cands h2{margin:0 0 4px;font-size:18px}.cands li{display:flex;gap:12px;align-items:center;justify-content:space-between}.cands li>div{flex:1}
+details.fold{margin-top:16px}details.fold>ul{margin-top:4px}.cl li{display:flex;gap:12px;align-items:center;justify-content:space-between}.cl li>div{flex:1}
+summary{list-style:none}summary::-webkit-details-marker{display:none}summary::after{content:" \25BE";color:var(--mute);margin-left:4px}
 @media(max-width:480px){form{grid-template-columns:minmax(0,1fr)}}
 #lock{position:fixed;inset:0;z-index:9;background:var(--bg);display:grid;align-content:center;justify-items:center;gap:14px;padding:24px;margin:0;border-radius:0;grid-template-columns:minmax(0,320px);justify-content:center}
 #lock[hidden]{display:none}#lock h1{text-align:center}#lock label,#lock button{width:100%}#lock button{background:var(--acc);border-color:var(--acc);color:#fff}
@@ -90,20 +91,21 @@ $('gkey').value=store.get('gkey')||'';
 $('savekey').onclick=()=>{store.set('gkey',$('gkey').value.trim());$('keymsg').textContent='Saved.'};
 if(!store.get('gkey'))$('set').open=true;
 
-let rows=[],cands=[];
+let rows=[],cands=[],openK={c:false,r:false};
 const addCand=(n,a,src)=>{if(!n)return;const c=cands.find(x=>x.n.toLowerCase()===n.toLowerCase());if(c){if(!c.src.includes(src))c.src.push(src)}else cands.push({n,a,src:[src]})};
 function domainOf(s){s=(s||'').trim().toLowerCase();if(!s)return'';if(s.includes('@'))s=s.split('@')[1];return s.replace(/^https?:\/\//,'').replace(/^www\./,'').split('/')[0]}
 const freeMail=/^(gmail|yahoo|hotmail|outlook|aol|icloud|live|msn|comcast|proton|protonmail)\./;
 
 function draw(){
   const done=rows.filter(r=>r.st==='ok'||r.st==='no'),ok=rows.filter(r=>r.st==='ok');
-  const cb=cands.length?`<div class="cands"><h2>${cands.length>1?'Possible business names':'Business found'}</h2><ul>${cands.map((c,i)=>`<li><div><div class="nm">${esc(c.n)} <span class="tag">${esc(c.src.join(', '))}</span></div>${c.a?`<div class="note">${esc(c.a)}</div>`:''}</div><button type="button" data-c="${i}">Use this name</button></li>`).join('')}</ul></div>`:'';
-  $('out').innerHTML=cb+`<div class="bar"><h2>Results</h2><span id="score">${ok.length} of ${rows.length} found${done.length<rows.length?` · ${rows.length-done.length} to check`:''}</span></div><ul>`+
+  const cb=cands.length?`<details class="fold" data-k="c"${openK.c?' open':''}><summary>${cands.length>1?`Possible business names (${cands.length})`:'Business found: '+esc(cands[0].n)}</summary><ul class="cl">${cands.map((c,i)=>`<li><div><div class="nm">${esc(c.n)} <span class="tag">${esc(c.src.join(', '))}</span></div>${c.a?`<div class="note">${esc(c.a)}</div>`:''}</div><button type="button" data-c="${i}">Use this name</button></li>`).join('')}</ul></details>`:'';
+  $('out').innerHTML=cb+`<details class="fold" data-k="r"${openK.r?' open':''}><summary>Results: ${ok.length} of ${rows.length} found${done.length<rows.length?` · ${rows.length-done.length} to check`:''}</summary><ul>`+
   rows.map((r,i)=>`<li class="${r.st}"><span class="ic" aria-label="${r.st==='ok'?'Found':r.st==='no'?'Not found':'Not checked'}">${r.st==='ok'?'✓':r.st==='no'?'✗':'?'}</span>
   <div class="nm">${esc(r.name)} <span class="tag${r.paid?' paid':''}">${esc(r.tag)}</span></div>
   <div class="det">${r.msg?`<span class="${r.err?'err':'note'}">${esc(r.msg)}</span>`:''}${r.info?'<dl>'+Object.entries(r.info).filter(([,v])=>v).map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')+'</dl>':''}</div>
-  <div class="act">${r.url?`<a href="${esc(r.url)}" target="_blank" rel="noopener">${r.auto?'Open':'Check'}</a>`:''}${r.auto?'':`<button type="button" data-i="${i}" data-s="ok">Found</button><button type="button" data-i="${i}" data-s="no">Not found</button>`}</div></li>`).join('')+'</ul>';
+  <div class="act">${r.url?`<a href="${esc(r.url)}" target="_blank" rel="noopener">${r.auto?'Open':'Check'}</a>`:''}${r.auto?'':`<button type="button" data-i="${i}" data-s="ok">Found</button><button type="button" data-i="${i}" data-s="no">Not found</button>`}</div></li>`).join('')+'</ul></details>';
 }
+$('out').addEventListener('toggle',e=>{const d=e.target.closest('details.fold');if(d)openK[d.dataset.k]=d.open},true);
 $('out').onclick=e=>{const u=e.target.closest('button[data-c]');if(u){$('name').value=cands[u.dataset.c].n;$('f').requestSubmit();scrollTo(0,0);return}const b=e.target.closest('button[data-i]');if(!b)return;const r=rows[b.dataset.i];r.st=r.st===b.dataset.s?'':b.dataset.s;draw()};
 
 async function google(r,q){
@@ -176,7 +178,7 @@ $('f').onsubmit=async e=>{
     rows.push(L('Website owner record','Automatic · free',`https://lookup.icann.org/en/lookup?name=${enc(dom)}`,{auto:1,st:'wait',run:r=>rdap(r,dom)}));
     rows.push(L('Business emails','Check link · 50 free/mo',`https://hunter.io/search/${enc(dom)}`,{msg:`Find public emails at ${dom}.`}));
   }else rows.push(L('Business emails','Check link',g(`"${name||phone}" ${city} email`),{msg:em?'Free email address, so no website to check.':'Enter an email or website to check its domain.'}));
-  cands=[];
+  cands=[];openK={c:false,r:false};
   draw();
   await Promise.all(rows.filter(r=>r.run).map(r=>r.run(r).then(draw)));
 };
