@@ -180,6 +180,9 @@ $('f').onsubmit=async e=>{
   draw();
   await Promise.all(rows.filter(r=>r.run).map(r=>r.run(r).then(draw)));
 };
+{const u=new URLSearchParams(location.search),m={name:'name',city:'city',phone:'phone',addr:'addr',web:'email'};let any=0;
+for(const k in m){const v=u.get(k);if(v){$(m[k]).value=v;any=1}}
+if(any){history.replaceState(null,'',location.pathname);const go=()=>$('f').requestSubmit();if(document.body.classList.contains('locked'))$('lock').addEventListener('submit',()=>setTimeout(()=>{if(!document.body.classList.contains('locked'))go()},300));else go()}}
 }
 </script>
 </body>
