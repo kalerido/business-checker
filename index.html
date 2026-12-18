@@ -71,7 +71,7 @@ body.locked>header,body.locked>main{display:none}
 <details id="set">
 <summary>Settings</summary>
 <label>Google API key (saved on this device only)<input id="gkey" type="password" autocomplete="off" placeholder="Paste your key"></label>
-<button type="button" id="savekey">Save key</button> <span id="keymsg" class="note"></span>
+<button type="button" id="savekey">Save key</button> <button type="button" id="showkey">Show key</button> <button type="button" id="copykey">Copy key</button> <span id="keymsg" class="note"></span>
 <p class="note">Google lookups are free up to about 1,000 a month, so this app stops at 40 a day. Without a key, Google shows a check link instead.</p>
 </details>
 </main>
@@ -89,6 +89,13 @@ $('lock').onsubmit=async e=>{e.preventDefault();if(await sha($('pin').value.trim
 
 $('gkey').value=store.get('gkey')||'';
 $('savekey').onclick=()=>{store.set('gkey',$('gkey').value.trim());$('keymsg').textContent='Saved.'};
+function keyTools(sh,cp,msg){
+  sh.onclick=()=>{const k=$('gkey'),hid=k.type==='password';k.type=hid?'text':'password';sh.textContent=hid?'Hide key':'Show key'};
+  cp.onclick=async()=>{const k=$('gkey'),v=k.value.trim();if(!v){msg.textContent='No key saved.';return}
+    try{await navigator.clipboard.writeText(v)}catch(e){const t=k.type;k.type='text';k.select();document.execCommand('copy');k.type=t}
+    msg.textContent='Copied.';setTimeout(()=>msg.textContent='',2500)};
+}
+keyTools($('showkey'),$('copykey'),$('keymsg'));
 if(!store.get('gkey'))$('set').open=true;
 
 let rows=[],cands=[],openK={c:false,r:false};
